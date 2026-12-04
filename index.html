@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0806">
+<title>这一铲有矿 · Gold Dig</title>
+<style>
+  html,body{margin:0;height:100%;background:#070503;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #stage{position:fixed;inset:0;display:grid;place-items:center}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #boot{position:fixed;inset:0;display:grid;place-items:center;color:#9a8467;
+    font:13px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;letter-spacing:.5px}
+  #boot.hide{display:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game"></canvas></div>
+<div id="boot">正在装填铲子…</div>
+
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>window.__LANG__='en';window.__ADS__='crazy';window.__THEME__='brutal';</script>
+<script src="bundle.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
