@@ -969,6 +969,7 @@ var STRINGS = {
     loseUsedVal: '{a} 铲 · 空了 {b} 次',
     revive: '再来一铲',
     reviveSub: '15 秒广告 · +2 铲',
+    tryAgain: '再试一次',
     restart: '重开本关（换布局，道具不退）',
     restartNote: '重开是新的随机布局；想背答案的话，关卡编号和种子对不上。',
     adDouble: '看广告 ×2',
@@ -1060,6 +1061,7 @@ var STRINGS = {
     loseUsedVal: '{a} shovels · {b} wasted',
     revive: 'One more scoop',
     reviveSub: '15s ad · +2 shovels',
+    tryAgain: 'Try again',
     restart: 'Restart (new layout, items not refunded)',
     restartNote: 'Restart reshuffles the board, so memorising the old one will not help.',
     adDouble: 'Watch ad ×2',
@@ -2301,7 +2303,7 @@ function win(ctx, st, hits) {
   D.text(ctx, t('boxGot') + '（' + inv + '/3）', 90, 438, { size: 10.5, color: T.muted });
   if (inv >= 3) {
     D.text(ctx, t('inventoryFull'), 338, 424, { size: 11, color: T.danger, align: 'right' });
-  } else {
+  } else if (st.canAds) {
     D.fillRound(ctx, 262, 404, 78, 30, 15, D.THEME.surface3);
     D.strokeRound(ctx, 262, 404, 78, 30, 15, T.line, 1);
     D.text(ctx, t('adDouble'), 301, 424, { size: 11, color: T.gold, align: 'center' });
@@ -2373,14 +2375,15 @@ function lose(ctx, st, hits) {
 
   D.button(ctx, {
     x: 20, y: 628, w: 335, h: 58, r: 16,
-    label: t('revive'), sub: t('reviveSub')
+    label: st.canAds ? t('revive') : t('tryAgain'),
+    sub: st.canAds ? t('reviveSub') : ''
   }, st.pressed === 'revive');
-  hits.push({ id: 'revive', x: 20, y: 628, w: 335, h: 58 });
+  hits.push({ id: st.canAds ? 'revive' : 'restart', x: 20, y: 628, w: 335, h: 58 });
 
   D.fillRound(ctx, 20, 698, 335, 46, 14, D.THEME.surfaceFaint);
   D.strokeRound(ctx, 20, 698, 335, 46, 14, T.lineSoft, 1);
-  D.text(ctx, t('restart'), 187.5, 727, { size: 13, color: T.text2, align: 'center' });
-  hits.push({ id: 'restart', x: 20, y: 698, w: 335, h: 46 });
+  D.text(ctx, st.canAds ? t('restart') : t('home'), 187.5, 727, { size: 13, color: T.text2, align: 'center' });
+  hits.push({ id: st.canAds ? 'restart' : 'home', x: 20, y: 698, w: 335, h: 46 });
 
   D.text(ctx, t('restartNote'), 187.5, 770, { size: 10, color: T.text2, align: 'center', maxWidth: 335 });
   vignette(ctx);
@@ -2456,6 +2459,7 @@ function createApp(canvas, platform) {
   var ads = platform.ads;
 
   var st = {
+    canAds: !!(platform.canAds),
     screen: 'home',
     game: null,
     level: null,
@@ -2518,7 +2522,7 @@ function createApp(canvas, platform) {
     dpr = vp.dpr || 1;
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
-    var wide = w / h > 1.15 && w > 900;
+    var wide = w / h > 1.15 && w >= 700;
     st.wide = wide;
     st.cssW = w;
     st.cssH = h;
@@ -2531,7 +2535,7 @@ function createApp(canvas, platform) {
       if (offsetX < pad) offsetX = pad;
       offsetY = pad;
       st.panelX = offsetX + colW + Math.round(w * 0.035);
-      st.panelW = Math.min(w - st.panelX - pad, Math.round(w * 0.34));
+      st.panelW = Math.min(w - st.panelX - pad, Math.round(w * (w < 1100 ? 0.40 : 0.34)));
     } else {
       scale = Math.min(w / D.W, h / D.H);
       offsetX = (w - D.W * scale) / 2;
@@ -2608,113 +2612,123 @@ function createApp(canvas, platform) {
     var T = D.THEME;
     var t = st.t;
 
-    // 竖屏列后面垫一层卡片阴影，把它"装"进桌面
-    var colX = offsetX / 1, colY = offsetY;
+    var colX = offsetX, colY = offsetY;
     var colW = D.W * scale, colH = D.H * scale;
     D.fillRound(ctx, colX + 10, colY + 14, colW, colH, 26, 'rgba(20,16,12,0.10)', true);
 
-    // 面板
     D.fillRound(ctx, px, colY, pw, colH, 26, T.surface, true);
     D.strokeRound(ctx, px, colY, pw, colH, 26, T.lineSoft, 1);
+
+    // 面板越窄/越矮，字越小、内容越少
+    var sf = Math.max(0.80, Math.min(1.1, pw / 430));
+    var compact = colH < 640 || pw < 320;
+    function sz(v) { return Math.round(v * sf * 10) / 10; }
 
     var ix = px + Math.round(pw * 0.08);
     var iw = pw - Math.round(pw * 0.16);
     var y = colY + Math.round(pw * 0.10);
 
-    D.text(ctx, 'ONE SHOVEL', ix, y, { size: 30, weight: 700, color: T.text });
-    D.text(ctx, 'GOLD DIG', ix, y + 26, { size: 15, weight: 700, color: T.gold });
-    y += 58;
-    D.text(ctx, t('hero1').replace(/\n/g, ' '), ix, y + 8, { size: 15, color: T.text2 });
-    y += 34;
-    var l2 = D.wrap(ctx, t('hero2'), iw, 15, 400);
-    for (var i = 0; i < l2.length; i++) D.text(ctx, l2[i], ix, y + 8 + i * 22, { size: 15, color: T.text2 });
-    y += 8 + l2.length * 22 + 26;
+    D.text(ctx, 'ONE SHOVEL', ix, y, { size: sz(30), weight: 700, color: T.text });
+    D.text(ctx, 'GOLD DIG', ix, y + sz(26), { size: sz(15), weight: 700, color: T.gold });
+    y += sz(58);
 
-    // 分隔线
+    D.text(ctx, t('hero1').replace(/\n/g, ' '), ix, y + sz(6), { size: sz(15), color: T.text2 });
+    y += sz(30);
+    if (!compact) {
+      var l2 = D.wrap(ctx, t('hero2'), iw, sz(15), 400);
+      for (var i = 0; i < l2.length; i++) D.text(ctx, l2[i], ix, y + 8 + i * sz(22), { size: sz(15), color: T.text2 });
+      y += 8 + l2.length * sz(22) + sz(20);
+    } else {
+      y += sz(10);
+    }
+
     ctx.fillStyle = T.lineSoft;
     ctx.fillRect(ix, y, iw, 1);
-    y += 26;
+    y += sz(20);
 
-    // 三个数字
+    // 三格数字
     var cleared = Math.max(0, (st.save.stats.bestLevel || 1) - 1);
     var stars = 0;
-    for (var k in st.save.stars) stars += st.save.stars[k] || 0;
-    var cellW = (iw - 16) / 3;
+    for (var k2 in st.save.stars) stars += st.save.stars[k2] || 0;
+    var cellW = (iw - sz(16)) / 3;
+    var cellH = sz(62);
     var stats = [
       ['LEVEL', String(cleared + 1)],
-      [t('starsTotal', { n: '' }).replace(/[0-9\s\u2605]/g, '') || 'STARS', String(stars)],
-      ['CRATES', String(st.save.stats.boxes || st.boxesOpened || 0)]
+      ['STARS', String(stars)],
+      ['CRATES', String(st.save.stats.boxes || 0)]
     ];
     for (var c = 0; c < 3; c++) {
-      var bx = ix + c * (cellW + 8);
-      D.fillRound(ctx, bx, y, cellW, 62, 14, T.surface2);
-      D.text(ctx, stats[c][1], bx + cellW / 2, y + 28, { size: 22, weight: 700, color: c === 1 ? T.gold : T.text, align: 'center' });
-      D.text(ctx, stats[c][0], bx + cellW / 2, y + 48, { size: 9.5, color: T.muted, align: 'center' });
+      var bx = ix + c * (cellW + sz(8));
+      D.fillRound(ctx, bx, y, cellW, cellH, sz(14), T.surface2);
+      D.text(ctx, stats[c][1], bx + cellW / 2, y + cellH * 0.46, { size: sz(22), weight: 700, color: c === 1 ? T.gold : T.text, align: 'center' });
+      D.text(ctx, stats[c][0], bx + cellW / 2, y + cellH * 0.78, { size: sz(9.5), color: T.muted, align: 'center' });
     }
-    y += 62 + 26;
+    y += cellH + sz(22);
 
-    // 怎么玩
-    D.text(ctx, 'HOW TO PLAY', ix, y + 8, { size: 10.5, weight: 700, color: T.muted });
-    y += 26;
-    var tips = [
-      'Click a tile to dig - it costs one shovel',
-      'A number tells how much gold touches it',
-      'Run out of shovels before the gold is gone: lost'
-    ];
-    for (var q = 0; q < tips.length; q++) {
-      var tl = D.wrap(ctx, tips[q], iw - 16, 13, 400);
-      for (var w2 = 0; w2 < tl.length; w2++) {
-        D.text(ctx, (w2 === 0 ? '\u00b7 ' : '  ') + tl[w2], ix, y + w2 * 19, { size: 13, color: T.text2 });
+    if (!compact) {
+      D.text(ctx, 'HOW TO PLAY', ix, y + 8, { size: sz(10.5), weight: 700, color: T.muted });
+      y += sz(26);
+      var tips = [
+        'Click a tile to dig - it costs one shovel',
+        'A number tells how much gold touches it',
+        'Run out of shovels before the gold is gone: lost'
+      ];
+      for (var q = 0; q < tips.length; q++) {
+        var tl = D.wrap(ctx, tips[q], iw - 16, sz(13), 400);
+        for (var w2 = 0; w2 < tl.length; w2++) {
+          D.text(ctx, (w2 === 0 ? '\u00b7 ' : '  ') + tl[w2], ix, y + w2 * sz(19), { size: sz(13), color: T.text2 });
+        }
+        y += tl.length * sz(19) + sz(10);
       }
-      y += tl.length * 19 + 10;
+      y += sz(6);
     }
-    y += 10;
 
-    // 键位提示
-    var keys = 'ENTER  start   U  undo   F  flag   R  rules';
-    D.fillRound(ctx, ix, y, iw, 34, 12, T.surfaceFaint);
-    D.text(ctx, keys, ix + iw / 2, y + 17, { size: 11, color: T.muted, align: 'center' });
-    y += 34 + 18;
+    // 键位条
+    var keys = 'ENTER start   U undo   F flag   R rules';
+    var keyH = sz(34);
+    D.fillRound(ctx, ix, y, iw, keyH, sz(12), T.surfaceFaint);
+    D.text(ctx, keys, ix + iw / 2, y + keyH / 2 + sz(2), { size: Math.max(10, sz(11)), color: T.muted, align: 'center' });
+    y += keyH + sz(18);
 
-    // 章节进度
-    var cleared2 = Math.max(0, (st.save.stats.bestLevel || 1) - 1);
-    var chapNow = Math.floor(cleared2 / 20) + 1;
-    var inChap = cleared2 % 20;
-    D.text(ctx, 'CHAPTER ' + chapNow + ' \u00b7 ' + inChap + ' / 20', ix, y + 10, { size: 10.5, weight: 700, color: T.muted });
-    var barY = y + 26;
-    D.fillRound(ctx, ix, barY, iw, 10, 5, 'rgba(20,16,12,0.10)', true);
-    var frac = Math.min(1, inChap / 20);
-    if (frac > 0) D.fillRound(ctx, ix, barY, Math.max(10, iw * frac), 10, 5, T.gold, true);
-    D.text(ctx, 'Every 20 levels is a chapter \u00b7 50 chapters total', ix, barY + 30, { size: 11, color: T.muted });
+    // 章节进度 + 本章小地图（只在够高时画）
+    if (!compact) {
+      var cleared2 = cleared;
+      var chapNow = Math.floor(cleared2 / 20) + 1;
+      var inChap = cleared2 % 20;
+      D.text(ctx, 'CHAPTER ' + chapNow + ' \u00b7 ' + inChap + ' / 20', ix, y + 8, { size: sz(10.5), weight: 700, color: T.muted });
+      var barY = y + sz(24);
+      D.fillRound(ctx, ix, barY, iw, sz(10), sz(5), 'rgba(20,16,12,0.10)', true);
+      var frac = Math.min(1, inChap / 20);
+      if (frac > 0) D.fillRound(ctx, ix, barY, Math.max(10, iw * frac), sz(10), sz(5), T.gold, true);
+      D.text(ctx, 'Every 20 levels is a chapter', ix, barY + sz(26), { size: sz(11), color: T.muted });
 
-    // 本章 20 关的小地图：已过点亮、当前关描边、未到置灰
-    var gy = barY + 58;
-    var cols = 5, rows = 4, gap2 = 8;
-    var maxH = (colY + colH - 68) - gy;
-    var cw2 = Math.min((iw - gap2 * (cols - 1)) / cols, (maxH - gap2 * (rows - 1)) / rows);
-    if (cw2 < 26) { cw2 = 26; }
-    var gapX = gap2 + Math.max(0, (iw - cw2 * cols - gap2 * (cols - 1)) / (cols - 1 || 1)) * 0;
-    var bestLv = st.save.stats.bestLevel || 1;
-    var chapStart = (chapNow - 1) * 20 + 1;
-    for (var r2 = 0; r2 < rows; r2++) {
-      for (var c2 = 0; c2 < cols; c2++) {
-        var lv2 = chapStart + r2 * cols + c2;
-        var bx2 = ix + c2 * (cw2 + gap2);
-        var by2 = gy + r2 * (cw2 + gap2);
-        var done2 = lv2 < bestLv;
-        var now2 = lv2 === bestLv;
-        D.fillRound(ctx, bx2, by2, cw2, cw2, 10,
-          done2 ? T.gold : (now2 ? T.surface : 'rgba(20,16,12,0.055)'), true);
-        D.strokeRound(ctx, bx2, by2, cw2, cw2, 10, now2 ? T.gold : 'rgba(20,16,12,0.10)', now2 ? 2 : 1);
-        D.text(ctx, String(lv2), bx2 + cw2 / 2, by2 + cw2 / 2, {
-          size: 11, weight: 700, align: 'center',
-          color: done2 ? '#3a2a14' : (now2 ? T.text : T.muted)
-        });
+      var gy = barY + sz(52);
+      var cols = 5, rows = 4, gap2 = sz(8);
+      var maxH = (colY + colH - sz(56)) - gy;
+      var cw2 = Math.min((iw - gap2 * (cols - 1)) / cols, (maxH - gap2 * (rows - 1)) / rows);
+      if (cw2 > 18) {
+        var bestLv = st.save.stats.bestLevel || 1;
+        var chapStart = (chapNow - 1) * 20 + 1;
+        for (var r2 = 0; r2 < rows; r2++) {
+          for (var c2 = 0; c2 < cols; c2++) {
+            var lv2 = chapStart + r2 * cols + c2;
+            var bx2 = ix + c2 * (cw2 + gap2);
+            var by2 = gy + r2 * (cw2 + gap2);
+            var done2 = lv2 < bestLv;
+            var now2 = lv2 === bestLv;
+            D.fillRound(ctx, bx2, by2, cw2, cw2, sz(10),
+              done2 ? T.gold : (now2 ? T.surface : 'rgba(20,16,12,0.055)'), true);
+            D.strokeRound(ctx, bx2, by2, cw2, cw2, sz(10), now2 ? T.gold : 'rgba(20,16,12,0.10)', now2 ? 2 : 1);
+            D.text(ctx, String(lv2), bx2 + cw2 / 2, by2 + cw2 / 2 + sz(4), {
+              size: Math.max(8, sz(11)), weight: 700, align: 'center',
+              color: done2 ? '#3a2a14' : (now2 ? T.text : T.muted)
+            });
+          }
+        }
       }
     }
 
-    // 底部品牌
-    D.text(ctx, '1000 levels \u00b7 every one solvable without guessing', ix, colY + colH - 26, { size: 11, color: T.muted });
+    D.text(ctx, '1000 levels \u00b7 every one solvable without guessing', ix, colY + colH - sz(20), { size: sz(11), color: T.muted });
   }
 
   function drawTut() {
@@ -2850,6 +2864,11 @@ function createApp(canvas, platform) {
       hintApply();
       return;
     }
+    if (!st.canAds) {
+      toast(st.t('hintUsedUp'), D.THEME.muted);
+      dirty();
+      return;
+    }
     ads.showRewarded(ads.PLACEMENTS.HINT).then(function (res) {
       if (!res.rewarded) {
         toast(st.t(res.reason === 'daily-cap' ? 'toastAdDailyCap' : 'toastAdSkipped'), D.THEME.danger);
@@ -2877,6 +2896,7 @@ function createApp(canvas, platform) {
   }
 
   function doRevive() {
+    if (!st.canAds) { restartLevel(); return; }
     ads.showRewarded(ads.PLACEMENTS.FAIL_CONTINUE).then(function (res) {
       if (!res.rewarded) { toast(st.t('toastAdRetry'), D.THEME.danger); dirty(); return; }
       st.game.status = 'playing';
@@ -2889,6 +2909,7 @@ function createApp(canvas, platform) {
   }
 
   function doDouble() {
+    if (!st.canAds) { return; }
     ads.showRewarded(ads.PLACEMENTS.WIN_DOUBLE).then(function (res) {
       if (!res.rewarded) { toast(st.t('toastAdSkipped'), D.THEME.danger); dirty(); return; }
       SAVE.addItem(save, st.lastReward, 1);
@@ -3248,10 +3269,6 @@ function createApp(canvas, platform) {
       window.addEventListener('keydown', function (ev) {
         // 桌面快捷键：U 撤销 / F 标记 / R 规则 / Esc 关闭弹层
         var k = (ev.key || '').toLowerCase();
-        if (k === 'escape') {
-          if (st.showRules) { st.showRules = false; dirty(); }
-          return;
-        }
         if (k === 'r') { st.showRules = !st.showRules; FX.panel(); dirty(); return; }
         if (st.screen === 'play' && !st.consent && st.tut === null) {
           if (k === 'u') { ev.preventDefault(); undoLast(); return; }

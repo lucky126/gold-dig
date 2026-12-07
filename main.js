@@ -80,6 +80,8 @@
         try { return AC ? new AC() : null; } catch (e) { return null; }
       },
       // 只有平台要求（微信小游戏/国内合规）才出隐私同意层；网页版首屏即玩
+      // 只有真的能放广告（配了 adUnit / 接了 AdMob）才为真
+      canAds: window.__CAN_ADS__ === true,
       consent: !!window.__CONSENT__ || new URLSearchParams(window.location.search).get('consent') === '1'
     });
     app.mount();
